@@ -1755,6 +1755,39 @@ def test_unrooted():
     assert len(unrooted.get_node_names()) < len(rooted.get_node_names())
 
 
+@pytest.mark.parametrize(
+    "treestring",
+    [
+        "((A:1.0,B:2.0):3.0,(C:4.0,D:5.0):6.0);",
+        "(B:0.2,(C:0.2,D:0.2)F:0.2)G;",
+        "((A:1.0,B:2.0,E:0.5):3.0,C:4.0);",
+        "((A:1.0,B:2.0):3.0,C);",
+        "((A:1.0,B:2.0),C:4.0);",
+    ],
+)
+def test_unrooted_preserves_distances_and_length(treestring: str):
+    """unrooted should transfer the expanded child's branch length to its sibling"""
+    rooted = make_tree(treestring=treestring)
+    unrooted = rooted.unrooted()
+    assert len(unrooted.children) >= 3
+    assert unrooted.total_length() == pytest.approx(rooted.total_length())
+    orig_dists = rooted.tip_to_tip_distances()
+    unrooted_dists = unrooted.tip_to_tip_distances()
+    for a in rooted.get_tip_names():
+        for b in rooted.get_tip_names():
+            assert unrooted_dists[a, b] == pytest.approx(orig_dists[a, b])
+
+
+def test_tip_to_tip_distances_subset_preserves_distances():
+    """tip_to_tip_distances with a subset of names should match the full tree"""
+    tree = make_tree("(E:1.0,(A:1.0,B:2.0):3.0,(C:4.0,D:5.0):6.0);")
+    full = tree.tip_to_tip_distances()
+    subset = tree.tip_to_tip_distances(names=["A", "B", "C", "D"])
+    for a in ("A", "B", "C", "D"):
+        for b in ("A", "B", "C", "D"):
+            assert subset[a, b] == pytest.approx(full[a, b])
+
+
 def test_get_figure():
     """exercising get_figure"""
     t_str = "(A:1,B:2,(C:3,D:3)E:2,(F,((G:1,H:2)I:2)J:3)K:2)L;"
